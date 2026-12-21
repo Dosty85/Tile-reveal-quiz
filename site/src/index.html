@@ -1,0 +1,235 @@
+<!doctype html>
+<!-- Source of https://quiz.nck.cz. Deploy with site\deploy.ps1 (copies the quiz itself to /play/). -->
+<html lang="en" data-lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tile Reveal Quiz – a picture-guessing game for the big screen</title>
+<meta name="description" content="Images hidden behind a grid of tiles. Uncover them one by one and let the audience guess. A static page: no server, no install, works offline.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta property="og:title" content="Tile Reveal Quiz">
+<meta property="og:description" content="A picture-guessing game for a projector. Free, open source, runs from a single HTML file.">
+<meta property="og:url" content="https://quiz.nck.cz/">
+<meta property="og:image" content="https://quiz.nck.cz/img/game.png">
+<meta property="og:type" content="website">
+<style>
+/* nck.cz family page: light/dark tokens shared with www.nck.cz. No external resources. */
+:root {
+  --bg: #eef0ed; --surface: #fbfcfb; --ink: #1c2220; --muted: #5f6763; --faint: #8a918d;
+  --rule: #d5dad6; --rule-strong: #b9c0bb; --accent: #1d5a84; --accent-soft: #dde9f2; --on-accent: #ffffff;
+  --sans: system-ui, -apple-system, "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root {
+  --bg: #141816; --surface: #1b201e; --ink: #e6eae8; --muted: #a1a9a5; --faint: #78807c;
+  --rule: #313835; --rule-strong: #47504c; --accent: #86b6da; --accent-soft: #1f3140; --on-accent: #0d1a24; color-scheme: dark; } }
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.55 var(--sans); padding-inline: max(16px, env(safe-area-inset-left, 0px)); }
+a { color: var(--accent); text-underline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+h1, h2, h3, p, ol, ul { margin: 0; }
+h1, h2 { text-wrap: balance; letter-spacing: -0.02em; }
+.page { max-width: 68rem; margin: 0 auto; }
+
+/* Language: both versions are in the page, one is shown. */
+html[data-lang="en"] [lang="cs"], html[data-lang="cs"] [lang="en"] { display: none !important; }
+
+.top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-block: 1.25rem; flex-wrap: wrap; }
+.brand { display: flex; align-items: center; gap: 0.6rem; font-weight: 650; font-size: 1.05rem; color: var(--ink); text-decoration: none; }
+.brand svg { width: 28px; height: 28px; }
+.top nav { display: flex; align-items: center; gap: 1.25rem; font-size: 0.95rem; flex-wrap: wrap; }
+.top nav a { color: var(--muted); text-decoration: none; }
+.top nav a:hover { color: var(--accent); }
+.langswitch { font: inherit; font-size: 0.9rem; font-weight: 600; padding: 0.35rem 0.8rem; border: 1px solid var(--rule-strong); border-radius: 999px;
+  background: var(--surface); color: var(--ink); cursor: pointer; }
+.langswitch:hover { border-color: var(--accent); color: var(--accent); }
+
+.hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: clamp(1.5rem, 4vw, 3.5rem); align-items: center;
+  padding-block: clamp(1.5rem, 5vw, 3.5rem) clamp(2.5rem, 7vw, 4.5rem); }
+.hero h1 { font-size: clamp(2.2rem, 5.5vw, 3.4rem); line-height: 1.05; }
+.lede { color: var(--muted); max-width: 60ch; }
+.hero .lede { margin-top: 1rem; font-size: 1.1rem; }
+.cta { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; margin-top: 1.75rem; }
+.btn { display: inline-flex; align-items: center; gap: 0.5rem; text-decoration: none; font-weight: 650; padding: 0.8rem 1.25rem; border-radius: 10px;
+  border: 1px solid var(--accent); background: var(--accent); color: var(--on-accent); }
+.btn:hover { filter: brightness(1.08); }
+.btn.ghost { background: var(--surface); color: var(--ink); border-color: var(--rule-strong); }
+.btn.ghost:hover { border-color: var(--accent); color: var(--accent); filter: none; }
+.facts { margin-top: 1.25rem; font-size: 0.9rem; color: var(--muted); }
+.shot { display: block; width: 100%; height: auto; border-radius: 14px; border: 1px solid var(--rule-strong); box-shadow: 0 18px 50px #0000002e; }
+a.shotlink { display: block; }
+
+section { padding-block: clamp(2.25rem, 6vw, 4rem); border-top: 1px solid var(--rule); }
+.eyebrow { font-size: 0.8rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--faint); font-weight: 600; }
+h2 { font-size: clamp(1.5rem, 3.6vw, 2.1rem); line-height: 1.15; margin-top: 0.4rem; }
+section > .lede { margin-top: 0.75rem; }
+
+.steps { list-style: none; padding: 0; margin-top: 1.75rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 1rem; counter-reset: step; }
+.steps li { counter-increment: step; padding: 1.4rem; border: 1px solid var(--rule); border-radius: 16px; background: var(--surface); }
+.steps li::before { content: counter(step); display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%;
+  background: var(--accent-soft); color: var(--accent); font-weight: 700; margin-bottom: 0.8rem; }
+.steps h3 { font-size: 1.05rem; }
+.steps p { color: var(--muted); margin-top: 0.35rem; font-size: 0.97rem; }
+code { font: 0.9em var(--mono); background: var(--accent-soft); padding: 0.1em 0.35em; border-radius: 5px; }
+
+.features { list-style: none; padding: 0; margin-top: 1.5rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 0.6rem 2rem; }
+.features li { padding-left: 1.4rem; position: relative; color: var(--muted); }
+.features li::before { content: ""; position: absolute; left: 0; top: 0.62em; width: 0.6rem; height: 0.6rem; border-radius: 2px; background: var(--accent); }
+.features strong { color: var(--ink); font-weight: 650; }
+
+.shots { margin-top: 1.5rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 1rem; }
+.shots figure { margin: 0; }
+.shots figcaption { font-size: 0.9rem; color: var(--muted); margin-top: 0.5rem; }
+
+.prompt { margin-top: 1.5rem; border: 1px solid var(--rule); border-radius: 16px; background: var(--surface); padding: 1.25rem; }
+.prompt pre { margin: 0; white-space: pre-wrap; font: 0.95rem/1.5 var(--mono); color: var(--ink); }
+.prompt .row { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; margin-top: 1rem; font-size: 0.92rem; color: var(--muted); }
+.copy { font: inherit; font-weight: 650; padding: 0.5rem 1rem; border-radius: 8px; border: 1px solid var(--rule-strong); background: var(--bg); color: var(--ink); cursor: pointer; }
+.copy:hover { border-color: var(--accent); color: var(--accent); }
+
+.foot { border-top: 1px solid var(--rule); padding-block: 1.75rem 2.5rem; color: var(--muted); font-size: 0.92rem; display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; justify-content: space-between; }
+
+@media (max-width: 820px) { .hero { grid-template-columns: 1fr; } }
+</style>
+<script>
+  // Czech for Czech and Slovak browsers, English otherwise; the choice is remembered.
+  (function () {
+    var lang = null;
+    try { lang = localStorage.getItem('quiz-site-lang'); } catch (e) {}
+    if (lang !== 'cs' && lang !== 'en') lang = /^(cs|sk)\b/i.test(navigator.language || '') ? 'cs' : 'en';
+    document.documentElement.dataset.lang = lang;
+    document.documentElement.lang = lang;
+  })();
+</script>
+</head>
+<body>
+<div class="page">
+  <header class="top">
+    <a class="brand" href="./">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1d5a84"/><g fill="#fff"><rect x="14" y="14" width="16" height="16" rx="3"/><rect x="34" y="34" width="16" height="16" rx="3"/><rect x="14" y="34" width="16" height="16" rx="3"/></g><rect x="34" y="14" width="16" height="16" rx="3" fill="#86b6da"/></svg>
+      Tile Reveal Quiz
+    </a>
+    <nav>
+      <a href="play/"><span lang="en">Live demo</span><span lang="cs">Demo</span></a>
+      <a href="https://github.com/Dosty85/Tile-reveal-quiz">GitHub</a>
+      <a href="https://www.nck.cz/">nck.cz</a>
+      <button class="langswitch" type="button" id="langswitch"><span lang="en">Česky</span><span lang="cs">English</span></button>
+    </nav>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div>
+        <h1 lang="en">A picture-guessing game for the big screen</h1>
+        <h1 lang="cs">Hádání obrázků na velké plátno</h1>
+        <p class="lede" lang="en">Every image starts hidden behind a grid of tiles. You uncover them one by one, the room guesses, and the title appears once the image is revealed. Made for parties, classrooms and team events.</p>
+        <p class="lede" lang="cs">Každý snímek je schovaný za mřížkou políček. Postupně je odkrýváš, sál hádá a po odhalení se ukáže název. Na večírek, do třídy i na firemní akci.</p>
+        <div class="cta">
+          <a class="btn" href="play/"><span lang="en">Try the demo</span><span lang="cs">Vyzkoušet demo</span></a>
+          <a class="btn ghost" href="https://github.com/Dosty85/Tile-reveal-quiz/archive/refs/heads/main.zip"><span lang="en">Download ZIP</span><span lang="cs">Stáhnout ZIP</span></a>
+          <a class="btn ghost" href="https://github.com/Dosty85/Tile-reveal-quiz">GitHub</a>
+        </div>
+        <p class="facts" lang="en">Free and open source (MIT) · no server, no install · works offline</p>
+        <p class="facts" lang="cs">Zdarma a s otevřeným kódem (MIT) · bez serveru a instalace · funguje offline</p>
+      </div>
+      <a class="shotlink" href="play/"><img class="shot" src="img/game.png" width="1280" height="720" alt="A film still partly covered by a grid of tiles"></a>
+    </div>
+
+    <section>
+      <p class="eyebrow"><span lang="en">How it works</span><span lang="cs">Jak to funguje</span></p>
+      <h2 lang="en">Your own quiz in three steps</h2>
+      <h2 lang="cs">Vlastní kvíz ve třech krocích</h2>
+      <ol class="steps" lang="en">
+        <li><h3>Drop in your images</h3><p>Put them into the <code>images</code> folder and name each file after the answer: <code>The Lion King.jpg</code>.</p></li>
+        <li><h3>Run the generator</h3><p>Double-click <code>update-images.bat</code>. It reads the file names and writes the image list. No numbering, no editing.</p></li>
+        <li><h3>Open index.html</h3><p>Press Space to uncover tiles, <code>R</code> to reveal the rest, <code>F</code> for fullscreen. That is the whole setup.</p></li>
+      </ol>
+      <ol class="steps" lang="cs">
+        <li><h3>Nahraj obrázky</h3><p>Dej je do složky <code>images</code> a každý soubor pojmenuj podle odpovědi: <code>Pyšná princezna.jpg</code>.</p></li>
+        <li><h3>Spusť generátor</h3><p>Dvojklik na <code>update-images.bat</code>. Přečte názvy souborů a zapíše seznam snímků. Bez číslování, bez úprav.</p></li>
+        <li><h3>Otevři index.html</h3><p>Mezerník odkrývá políčka, <code>R</code> odhalí zbytek, <code>F</code> přepne celou obrazovku. To je celé nastavení.</p></li>
+      </ol>
+    </section>
+
+    <section>
+      <p class="eyebrow"><span lang="en">What it can do</span><span lang="cs">Co umí</span></p>
+      <h2 lang="en">Small, but ready for a real event</h2>
+      <h2 lang="cs">Malé, ale připravené na skutečnou akci</h2>
+      <ul class="features" lang="en">
+        <li><strong>Host view.</strong> A second window shows you the correct answer; the audience sees only the tiles.</li>
+        <li><strong>Reveal in five seconds.</strong> One key uncovers the rest of the image, however many tiles are left.</li>
+        <li><strong>Random selection.</strong> Load a hundred images and play any twenty, without repeats.</li>
+        <li><strong>Any grid.</strong> Choose the number of columns, rows and tiles per key press.</li>
+        <li><strong>English and Czech.</strong> Other languages are one small file each.</li>
+        <li><strong>Nothing leaves your computer.</strong> No account, no cookies, no network requests.</li>
+      </ul>
+      <ul class="features" lang="cs">
+        <li><strong>Okno moderátora.</strong> Druhé okno ti ukáže správnou odpověď; publikum vidí jen políčka.</li>
+        <li><strong>Odhalení do pěti vteřin.</strong> Jedna klávesa odkryje zbytek snímku, ať zbývá kolik chce políček.</li>
+        <li><strong>Náhodný výběr.</strong> Nahraj sto obrázků a hraj libovolných dvacet, bez opakování.</li>
+        <li><strong>Libovolná mřížka.</strong> Zvol počet sloupců, řad i políček na jeden stisk.</li>
+        <li><strong>Česky a anglicky.</strong> Další jazyk je jeden malý soubor.</li>
+        <li><strong>Nic neopouští tvůj počítač.</strong> Žádný účet, cookies ani síťové požadavky.</li>
+      </ul>
+      <div class="shots">
+        <figure><img class="shot" src="img/home.png" width="1280" height="720" loading="lazy" alt="Home screen with grid settings"><figcaption><span lang="en">Home screen</span><span lang="cs">Úvodní obrazovka</span></figcaption></figure>
+        <figure><img class="shot" src="img/revealed.png" width="1280" height="720" loading="lazy" alt="A fully revealed image with its title"><figcaption><span lang="en">Revealed image with its title</span><span lang="cs">Odhalený snímek s názvem</span></figcaption></figure>
+        <figure><img class="shot" src="img/host.png" width="560" height="420" loading="lazy" alt="Host view showing the correct answer"><figcaption><span lang="en">Host view</span><span lang="cs">Okno moderátora</span></figcaption></figure>
+      </div>
+    </section>
+
+    <section>
+      <p class="eyebrow"><span lang="en">With an AI assistant</span><span lang="cs">S AI asistentem</span></p>
+      <h2 lang="en">Let your AI set it up</h2>
+      <h2 lang="cs">Nech to připravit své AI</h2>
+      <p class="lede" lang="en">The README contains step-by-step instructions for AI assistants. Give Claude, Codex or another coding assistant this prompt and it downloads the quiz, finds the images and prepares everything.</p>
+      <p class="lede" lang="cs">README obsahuje postup krok za krokem pro AI asistenty. Dej Claudovi, Codexu nebo jinému programovacímu asistentovi tento prompt a on kvíz stáhne, najde obrázky a všechno připraví.</p>
+      <div class="prompt">
+        <pre id="prompt-en" lang="en">Set up the quiz from https://github.com/Dosty85/Tile-reveal-quiz for me. Follow the "For AI assistants" section of its README.
+Theme: Christmas movies and fairy tales
+Number of images: 20
+Language of the titles: English</pre>
+        <pre id="prompt-cs" lang="cs">Připrav mi kvíz z https://github.com/Dosty85/Tile-reveal-quiz. Postupuj podle kapitoly „Pro AI asistenty“ v README.cs.md.
+Téma: vánoční filmy a pohádky
+Počet obrázků: 20
+Jazyk názvů: čeština</pre>
+        <div class="row">
+          <button class="copy" type="button" id="copy"><span lang="en">Copy prompt</span><span lang="cs">Kopírovat prompt</span></button>
+          <span lang="en">Full documentation: <a href="https://github.com/Dosty85/Tile-reveal-quiz#readme">README</a> · <a href="https://github.com/Dosty85/Tile-reveal-quiz/blob/main/README.cs.md">README in Czech</a></span>
+          <span lang="cs">Celá dokumentace: <a href="https://github.com/Dosty85/Tile-reveal-quiz/blob/main/README.cs.md">README česky</a> · <a href="https://github.com/Dosty85/Tile-reveal-quiz#readme">README anglicky</a></span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <p lang="en">Sample images are stills from public-domain films. Images you add stay on your computer.</p>
+    <p lang="cs">Ukázkové obrázky jsou záběry z filmů, které jsou volným dílem. Tvoje obrázky zůstávají ve tvém počítači.</p>
+    <p><a href="https://www.nck.cz/">nck.cz</a> · <span lang="en">No cookies, no tracking.</span><span lang="cs">Bez cookies a bez měření návštěvnosti.</span></p>
+  </footer>
+</div>
+<script>
+  (function () {
+    var root = document.documentElement;
+    document.getElementById('langswitch').addEventListener('click', function () {
+      var lang = root.dataset.lang === 'cs' ? 'en' : 'cs';
+      root.dataset.lang = lang;
+      root.lang = lang;
+      try { localStorage.setItem('quiz-site-lang', lang); } catch (e) {}
+    });
+    var copy = document.getElementById('copy');
+    copy.addEventListener('click', function () {
+      var text = document.getElementById('prompt-' + root.dataset.lang).textContent;
+      navigator.clipboard.writeText(text).then(function () {
+        var spans = copy.querySelectorAll('span');
+        var original = [spans[0].textContent, spans[1].textContent];
+        spans[0].textContent = 'Copied'; spans[1].textContent = 'Zkopírováno';
+        setTimeout(function () { spans[0].textContent = original[0]; spans[1].textContent = original[1]; }, 1600);
+      });
+    });
+  })();
+</script>
+</body>
+</html>
