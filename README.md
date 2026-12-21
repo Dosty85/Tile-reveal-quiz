@@ -1,6 +1,6 @@
 # Tile Reveal Quiz
 
-**English** · [Česky](README.cs.md)
+**English** · [Česky](README.cs.md) · [Website](https://quiz.nck.cz/) · [Live demo](https://quiz.nck.cz/play/)
 
 A picture-guessing game for a projector or a big screen. Every image starts hidden behind a
 grid of tiles. The host uncovers the tiles one by one, the audience guesses, and once the
@@ -185,6 +185,11 @@ The three bundled images are stills from public-domain films; see
 [images/SOURCES.md](images/SOURCES.md). Images you add yourself may be protected by
 copyright. Make sure you are allowed to use them, and do not publish them with your copy of
 the project unless their licence permits it.
+
+## Website
+
+The landing page and live demo at <https://quiz.nck.cz> are built from `site/` by `site\deploy.ps1`
+(maintainers only; it needs access to the hosting account).
 
 ## License
 

@@ -1,6 +1,6 @@
 # Tile Reveal Quiz – odkrývací kvíz
 
-[English](README.md) · **Česky**
+[English](README.md) · **Česky** · [Web](https://quiz.nck.cz/) · [Demo](https://quiz.nck.cz/play/)
 
 Hádání obrázků pro projektor nebo velkou obrazovku. Každý snímek je na začátku schovaný za
 mřížkou políček. Moderátor políčka postupně odkrývá, publikum hádá a po úplném odkrytí se
@@ -186,6 +186,11 @@ Tři přiložené obrázky jsou záběry z filmů, které jsou volným dílem; v
 [images/SOURCES.md](images/SOURCES.md). Obrázky, které přidáš, mohou být chráněné autorským
 právem. Ověř si, že je smíš použít, a nezveřejňuj je se svou kopií projektu, pokud to
 jejich licence nedovoluje.
+
+## Web
+
+Úvodní stránka a demo na <https://quiz.nck.cz> se sestavují ze složky `site/` skriptem
+`site\deploy.ps1` (jen pro správce; vyžaduje přístup k hostingovému účtu).
 
 ## Licence
 
