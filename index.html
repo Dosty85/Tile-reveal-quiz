@@ -1,0 +1,758 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tile Reveal Quiz</title>
+<style>
+:root {
+  color-scheme: dark;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: #0b141a;
+  color: #f6f1e4;
+  --gold: #e4b66a;
+  --sub: #b1c2be;
+  --line: #536359;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  min-height: 100dvh;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 0, #223b36 0, #101f25 44%, #0b141a 90%);
+}
+button, input, select { font: inherit; }
+button {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: .7rem 1rem;
+  background: #1a3033;
+  color: inherit;
+  cursor: pointer;
+  font-weight: 650;
+}
+button:hover { background: #324a46; }
+button:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+button:disabled { opacity: .45; cursor: default; }
+.primary { background: var(--gold); border-color: var(--gold); color: #15231f; }
+.primary:hover { background: #f3ce8d; }
+.hidden { display: none !important; }
+
+.screen { height: 100dvh; display: flex; flex-direction: column; }
+
+/* Home and end screens */
+.home { justify-content: center; align-items: center; text-align: center; padding: 2rem; overflow: auto; }
+.home-card {
+  position: relative;
+  width: min(900px, 100%);
+  padding: clamp(1.3rem, 4vw, 3rem);
+  border: 1px solid var(--line);
+  border-radius: 26px;
+  background: #14272bd9;
+  box-shadow: 0 24px 80px #0006;
+}
+.language { position: absolute; top: 1rem; right: 1rem; }
+.ornament { font-size: 3.2rem; color: var(--gold); line-height: 1; }
+.home h1 { font-size: clamp(2.2rem, 5.5vw, 4.5rem); line-height: 1.04; margin: 1.2rem 0; }
+.home p { color: var(--sub); line-height: 1.6; font-size: clamp(1rem, 1.6vw, 1.35rem); }
+.count { color: var(--gold); font-size: clamp(1.1rem, 1.8vw, 1.5rem); font-weight: 650; }
+.config { display: flex; gap: .8rem; flex-wrap: wrap; justify-content: center; margin: 1.5rem 0; }
+.config label { font-size: 1rem; color: var(--sub); display: grid; gap: .3rem; text-align: left; }
+input[type=number], select {
+  background: #0d1d23;
+  border: 1px solid #52675e;
+  border-radius: 8px;
+  color: #fff;
+  padding: .55rem;
+}
+input[type=number] { width: 120px; font-size: 1.2rem; }
+.actions { display: flex; gap: .6rem; flex-wrap: wrap; justify-content: center; }
+.home .actions button { font-size: clamp(1rem, 1.5vw, 1.3rem); }
+.notice { color: #ffc897; min-height: 1.4rem; margin: .7rem; }
+.shortcuts { margin-top: 1rem; color: var(--sub); font-size: clamp(.95rem, 1.4vw, 1.2rem); line-height: 2.1; }
+kbd {
+  border: 1px solid #65746a;
+  border-bottom-width: 3px;
+  border-radius: 5px;
+  padding: .12rem .4rem;
+  background: #263739;
+  color: #fff;
+  font-family: inherit;
+}
+
+/* Game */
+header, footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: .55rem clamp(.8rem, 2vw, 2rem);
+  background: #0c1a20;
+}
+header { min-height: 54px; border-bottom: 1px solid #ffffff15; }
+footer { min-height: 66px; border-top: 1px solid #ffffff15; }
+.brand { font-weight: 750; color: var(--gold); }
+#round { font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+.stage-wrap {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+}
+.stage {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+  isolation: isolate;
+  background: #142428;
+  box-shadow: 0 12px 50px #0008;
+}
+.stage img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+  pointer-events: none;
+}
+.tiles { position: absolute; inset: 0; display: grid; z-index: 2; }
+.tile {
+  min-width: 0;
+  min-height: 0;
+  /* Half-pixel overlap so the image never shows through between tiles. */
+  margin: -.5px;
+  border: 1px solid #283f3a;
+  background: #1e3433;
+  cursor: pointer;
+  transition: opacity 400ms ease-out;   /* keep in sync with FADE_MS */
+}
+.tile:nth-child(3n) { background: #233b36; }
+.tile:nth-child(7n) { background: #2b4239; }
+.tile:hover { background: #486452; }
+.tile.open { opacity: 0; pointer-events: none; }
+.answer {
+  position: absolute;
+  z-index: 3;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: clamp(.65rem, 2vw, 1.3rem);
+  text-align: center;
+  color: #fff;
+  font-size: clamp(1.5rem, 4vw, 3.8rem);
+  font-weight: 850;
+  text-shadow: 0 2px 7px #000;
+  background: linear-gradient(transparent, #07110fee 45%);
+  pointer-events: none;
+}
+.loading {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #142428;
+  color: var(--sub);
+  font-size: 1.3rem;
+}
+.progress {
+  min-width: 130px;
+  max-width: 260px;
+  width: 22%;
+  color: var(--sub);
+  font-size: .95rem;
+  font-variant-numeric: tabular-nums;
+}
+progress { width: 100%; height: 8px; accent-color: var(--gold); }
+footer .actions { justify-content: flex-end; }
+
+@media (max-width: 650px) {
+  header .brand { display: none; }
+  footer { flex-wrap: wrap; justify-content: center; }
+  .progress { width: 90%; max-width: none; }
+  footer .actions { justify-content: center; }
+  button { padding: .55rem .65rem; }
+}
+</style>
+</head>
+<body>
+
+<section id="home" class="screen home">
+  <div class="home-card">
+    <select id="language" class="language" aria-label="Language"></select>
+    <div class="ornament" aria-hidden="true">✦</div>
+    <h1 id="homeTitle"></h1>
+    <p id="homeSubtitle"></p>
+    <div id="count" class="count"></div>
+    <div class="config">
+      <label><span data-i18n="labelImages"></span><input id="limit" type="number" min="1" value="1"></label>
+      <label><span data-i18n="labelColumns"></span><input id="cols" type="number" min="1" max="60" value="10"></label>
+      <label><span data-i18n="labelRows"></span><input id="rows" type="number" min="1" max="60" value="10"></label>
+      <label><span data-i18n="labelStep"></span><input id="step" type="number" min="1" max="3600" value="1"></label>
+    </div>
+    <div class="actions">
+      <button id="start" class="primary" data-i18n="start"></button>
+      <button id="folder" data-i18n="chooseFolder"></button>
+      <button id="fullscreenHome" data-i18n="fullscreen"></button>
+      <button id="moderatorHome" data-i18n="hostView"></button>
+    </div>
+    <input id="files" type="file" webkitdirectory multiple hidden>
+    <div id="notice" class="notice" role="status"></div>
+    <div id="shortcuts" class="shortcuts"></div>
+  </div>
+</section>
+
+<section id="game" class="screen hidden">
+  <header>
+    <span id="brand" class="brand"></span>
+    <strong id="round"></strong>
+    <span class="actions">
+      <button id="moderatorGame"></button>
+      <button id="fullscreenGame"></button>
+    </span>
+  </header>
+  <div id="stageWrap" class="stage-wrap">
+    <div id="stage" class="stage">
+      <img id="image" alt="">
+      <div id="tiles" class="tiles"></div>
+      <div id="answer" class="answer hidden"></div>
+      <div id="loading" class="loading hidden"></div>
+    </div>
+  </div>
+  <footer>
+    <div class="progress">
+      <div id="progressText"></div>
+      <progress id="progress" value="0" max="100"></progress>
+    </div>
+    <div class="actions">
+      <button id="reveal"></button>
+      <button id="next" class="primary"></button>
+      <button id="homeButton" data-i18n="home"></button>
+    </div>
+  </footer>
+</section>
+
+<section id="end" class="screen home hidden">
+  <div class="home-card">
+    <div class="ornament" aria-hidden="true">✦</div>
+    <h1 id="endTitle"></h1>
+    <p id="endText"></p>
+    <div class="actions">
+      <button id="again" class="primary" data-i18n="playAgain"></button>
+      <button id="endHome" data-i18n="home"></button>
+    </div>
+  </div>
+</section>
+
+<!-- Settings (edit by hand) and the image list (generated by tools/generate-manifest). -->
+<script src="config.js"></script>
+<script src="images.js"></script>
+<!-- Translations: to add a language, copy locales/en.js, translate it and add one line here. -->
+<script src="locales/en.js"></script>
+<script src="locales/cs.js"></script>
+<script>
+(() => {
+  'use strict';
+
+  const $ = id => document.getElementById(id);
+  const cfg = window.QUIZ_CONFIG || {};
+  const locales = window.QUIZ_LOCALES || {};
+  const FADE_MS = 400;                   // must match the .tile transition
+  const IMAGE_EXT = /\.(jpe?g|png|webp|gif|avif|bmp)$/i;
+  const LANG_KEY = 'tile-reveal-quiz.language';
+
+  // States: home | loading | game | animating | done | end
+  let state = 'home';
+  let items = [...(window.QUIZ_IMAGES || cfg.images || [])];   // { title, src }
+  let order = [];                        // images of the current game, in play order
+  let round = -1;
+  let cells = [];                        // tiles of the current image
+  let queue = [];                        // random order of tile indexes to uncover
+  let remaining = 0;
+  let cols = 10, rows = 10, step = 1;
+  let aspect = 16 / 9;
+  let revealTicker = 0, revealTimeout = 0;
+  let loadToken = 0;                     // invalidates an image load in progress
+  let modWin = null;                     // host view window with the correct answer
+  let roundBroken = false;
+  let lang = 'en';
+
+  const image = $('image');
+  const tiles = $('tiles');
+
+  // --- Translations ---
+  function detectLanguage() {
+    const available = Object.keys(locales);
+    if (cfg.language && cfg.language !== 'auto' && locales[cfg.language]) return cfg.language;
+    try {
+      const stored = localStorage.getItem(LANG_KEY);
+      if (stored && locales[stored]) return stored;
+    } catch { /* storage may be unavailable on file:// */ }
+    for (const wanted of navigator.languages || [navigator.language || 'en']) {
+      const short = wanted.toLowerCase().split('-')[0];
+      if (locales[short]) return short;
+    }
+    return locales.en ? 'en' : available[0];
+  }
+
+  // t('key', { n: 3 }) -> translated string with {n} replaced; falls back to English, then the key.
+  function t(key, vars = {}) {
+    let text = locales[lang]?.strings?.[key] ?? locales.en?.strings?.[key] ?? key;
+    if (text && typeof text === 'object') {
+      // Plural forms keyed by Intl.PluralRules category: { one, few, many, other }
+      const category = new Intl.PluralRules(lang).select(Number(vars.n) || 0);
+      text = text[category] ?? text.other ?? '';
+    }
+    return String(text).replace(/\{(\w+)\}/g, (_, name) => vars[name] ?? '');
+  }
+
+  // Config texts may be a plain string or a per-language object: { en: "...", cs: "..." }.
+  function configText(value, fallbackKey) {
+    if (value && typeof value === 'object') value = value[lang] ?? value.en ?? Object.values(value)[0];
+    return value || t(fallbackKey);
+  }
+
+  function applyLanguage() {
+    document.documentElement.lang = lang;
+    for (const el of document.querySelectorAll('[data-i18n]')) el.textContent = t(el.dataset.i18n);
+    const title = configText(cfg.title, 'title');
+    document.title = title;
+    $('homeTitle').textContent = title;
+    $('brand').textContent = title;
+    $('homeSubtitle').textContent = configText(cfg.subtitle, 'subtitle');
+    $('endTitle').textContent = configText(cfg.endTitle, 'endTitle');
+    $('endText').textContent = configText(cfg.endText, 'endText');
+    $('moderatorGame').textContent = 'M · ' + t('hostView');
+    $('fullscreenGame').textContent = 'F · ' + t('fullscreen');
+    $('reveal').textContent = 'R · ' + t('revealAll');
+    $('next').textContent = t('keySpace') + ' · ' + t('uncover');
+    $('loading').textContent = t('loading');
+
+    const key = label => '<kbd>' + label + '</kbd>';
+    $('shortcuts').innerHTML = [
+      key(t('keySpace')) + ' / ' + key('Enter') + ' ' + t('shortcutUncover'),
+      key('R') + ' ' + t('shortcutRevealAll') + ' · ' + key('F') + ' ' + t('shortcutFullscreen') +
+        ' · ' + key('Esc') + ' ' + t('shortcutExitFullscreen'),
+      key('M') + ' ' + t('shortcutHostView'),
+      t('shortcutMouse'),
+    ].join('<br>');
+
+    updateCount(false);
+    renderModerator();
+  }
+
+  function buildLanguageSelect() {
+    const select = $('language');
+    for (const [code, locale] of Object.entries(locales)) {
+      const option = document.createElement('option');
+      option.value = code;
+      option.textContent = locale.name || code;
+      select.append(option);
+    }
+    select.value = lang;
+    select.classList.toggle('hidden', Object.keys(locales).length < 2);
+    select.onchange = () => {
+      lang = select.value;
+      try { localStorage.setItem(LANG_KEY, lang); } catch { /* ignore */ }
+      $('notice').textContent = '';
+      applyLanguage();
+    };
+  }
+
+  // --- Helpers ---
+  const clampInt = (value, min, max, fallback) =>
+    Math.max(min, Math.min(max, Math.floor(Number(value) || fallback)));
+
+  function shuffle(list) {
+    const a = [...list];
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  // "01 - Some_Title.jpg" -> "Some Title". Same rule as tools/generate-manifest.
+  const titleFromFileName = name =>
+    name.replace(/\.[^.]+$/, '').replace(/^\d{1,3}\s*[-_.)]\s*/, '').replace(/_/g, ' ').trim();
+
+  const inRound = () => ['loading', 'game', 'animating', 'done'].includes(state);
+  const isEditable = el =>
+    ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || el.isContentEditable;
+
+  function show(id) {
+    for (const name of ['home', 'game', 'end']) $(name).classList.toggle('hidden', name !== id);
+    state = id;
+    document.activeElement?.blur?.();
+    updateModerator();
+  }
+
+  // --- Host view: a separate window for the person running the quiz; the audience never sees it. ---
+  function openModerator() {
+    if (!modWin || modWin.closed) {
+      modWin = window.open('', 'tileRevealQuizHost', 'popup,width=560,height=420');
+      if (!modWin) {
+        $('notice').textContent = t('noticePopupBlocked');
+        return;
+      }
+      modWin.document.addEventListener('keydown', e => handleKey(e, true));
+    }
+    renderModerator();
+    modWin.focus();
+  }
+
+  function renderModerator() {
+    if (!modWin || modWin.closed) return;
+    const doc = modWin.document;
+    doc.title = t('hostTitle');
+    doc.documentElement.lang = lang;
+    doc.body.innerHTML = `
+      <style>
+        html { color-scheme: dark; }
+        body { margin: 0; padding: 1.2rem 1.4rem; background: #0b141a; color: #f6f1e4;
+               font-family: system-ui, "Segoe UI", sans-serif; }
+        .label { color: #b1c2be; font-size: .95rem; text-transform: uppercase; letter-spacing: .06em; margin-top: 1rem; }
+        #mRound { color: #e4b66a; font-weight: 700; font-size: 1.2rem; }
+        #mTitle { font-size: clamp(1.8rem, 9vw, 3.6rem); font-weight: 850; line-height: 1.1; margin: .2rem 0; }
+        #mState, #mNext { font-size: 1.15rem; }
+        #mNext { color: #b1c2be; }
+        .keys { margin-top: 1.4rem; color: #7f918d; font-size: .9rem; line-height: 1.6; }
+      </style>
+      <div id="mRound"></div>
+      <div class="label" id="mAnswerLabel"></div>
+      <div id="mTitle"></div>
+      <div id="mState"></div>
+      <div class="label" id="mNextLabel"></div>
+      <div id="mNext"></div>
+      <div class="keys" id="mKeys"></div>`;
+    doc.getElementById('mAnswerLabel').textContent = t('hostAnswer');
+    doc.getElementById('mNextLabel').textContent = t('hostUpNext');
+    doc.getElementById('mKeys').textContent = t('hostKeys');
+    updateModerator();
+  }
+
+  function updateModerator() {
+    if (!modWin || modWin.closed) return;
+    const m = id => modWin.document.getElementById(id);
+    if (!m('mTitle')) return;
+    const running = inRound() && order[round];
+    m('mRound').textContent = running ? t('round', { n: round + 1, total: order.length })
+      : state === 'end' ? t('hostEnd') : t('hostNotRunning');
+    m('mTitle').textContent = running ? order[round].title : '–';
+    m('mState').textContent = !running ? ''
+      : roundBroken ? t('hostBroken')
+      : state === 'done' ? t('hostRevealed')
+      : state === 'loading' ? t('loading')
+      : t('hostProgress', { n: cells.length - remaining, total: cells.length });
+    const upcoming = running ? order[round + 1] : null;
+    m('mNext').textContent = running ? (upcoming ? upcoming.title : t('hostLast')) : '–';
+  }
+
+  // resetLimit: also reset the "images per game" field (after the image list changed).
+  function updateCount(resetLimit = true) {
+    const n = items.length;
+    $('count').textContent = t('imagesReady', { n });
+    $('start').disabled = !n;
+    $('limit').max = Math.max(1, n);
+    if (resetLimit) {
+      // imageCount from config.js (0 = all), never more than there are images.
+      const wanted = clampInt(cfg.imageCount, 0, 100000, 0);
+      $('limit').value = Math.max(1, wanted ? Math.min(wanted, n) : n);
+    }
+  }
+
+  function toggleFullscreen() {
+    if (document.fullscreenElement) {
+      document.exitFullscreen?.();
+    } else {
+      document.documentElement.requestFullscreen?.().catch(() => {
+        $('notice').textContent = t('noticeFullscreen');
+      });
+    }
+  }
+
+  // The stage has exactly the image's aspect ratio and fills as much room as possible.
+  function fit() {
+    const wrap = $('stageWrap');
+    const w = wrap.clientWidth - 20;
+    const h = wrap.clientHeight - 20;
+    if (w <= 0 || h <= 0) return;
+    const width = Math.floor(Math.min(w, h * aspect));
+    $('stage').style.width = width + 'px';
+    $('stage').style.height = Math.round(width / aspect) + 'px';
+  }
+
+  function updateProgress() {
+    const opened = cells.length - remaining;
+    $('progress').max = cells.length || 1;
+    $('progress').value = opened;
+    $('progressText').textContent = t('progress', { n: opened, total: cells.length });
+    updateModerator();
+  }
+
+  function uncover(i) {
+    const cell = cells[i];
+    if (!cell || cell.classList.contains('open')) return;
+    cell.classList.add('open');
+    remaining--;
+  }
+
+  function finishRound() {
+    state = 'done';
+    $('answer').textContent = order[round].title;
+    $('answer').classList.remove('hidden');
+    $('next').textContent = t('keySpace') + ' · ' + t('nextImage');
+    $('next').disabled = false;
+    $('reveal').disabled = true;
+    updateProgress();
+  }
+
+  // Space / Enter: uncover `step` random tiles that are still covered.
+  function stepReveal() {
+    if (state !== 'game') return;
+    for (let n = 0; n < step && remaining; n++) {
+      while (queue.length && cells[queue[queue.length - 1]].classList.contains('open')) queue.pop();
+      if (queue.length) uncover(queue.pop());
+    }
+    updateProgress();
+    if (!remaining) finishRound();
+  }
+
+  // R: uncover all remaining tiles. Tiles start one after another at a regular interval and
+  // their fades (FADE_MS) overlap, so the whole reveal including the last fade ends within
+  // revealDurationMs. With only a few tiles left it is shorter (revealTileMs per tile).
+  function revealAll() {
+    if (state !== 'game') return;
+    state = 'animating';
+    $('reveal').disabled = true;
+    $('next').disabled = true;
+    const rest = shuffle(cells.map((_, i) => i).filter(i => !cells[i].classList.contains('open')));
+    const maxDuration = clampInt(cfg.revealDurationMs, FADE_MS, 20000, 5000);
+    const perTile = clampInt(cfg.revealTileMs, 1, 5000, 100);
+    const total = Math.min(maxDuration, rest.length * perTile + FADE_MS);
+    const stagger = rest.length > 1 ? (total - FADE_MS) / (rest.length - 1) : 0;
+
+    // Timing is driven by CSS (transition-delay): smooth and independent of frame rate.
+    rest.forEach((index, n) => {
+      cells[index].style.transitionDelay = Math.round(n * stagger) + 'ms';
+      cells[index].classList.add('open');
+    });
+
+    const before = remaining;
+    const startTime = performance.now();
+    revealTicker = setInterval(() => {
+      const started = stagger ? Math.floor((performance.now() - startTime) / stagger) + 1 : rest.length;
+      remaining = before - Math.min(rest.length, started);
+      updateProgress();
+    }, 80);
+    revealTimeout = setTimeout(() => {
+      stopReveal();
+      if (state !== 'animating') return;
+      remaining = 0;
+      finishRound();
+    }, total);
+    updateModerator();
+  }
+
+  function stopReveal() {
+    clearInterval(revealTicker);
+    clearTimeout(revealTimeout);
+  }
+
+  function buildTiles() {
+    tiles.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+    tiles.style.gridTemplateRows = `repeat(${rows}, minmax(0, 1fr))`;
+    const frag = document.createDocumentFragment();
+    cells = [];
+    for (let i = 0; i < cols * rows; i++) {
+      const cell = document.createElement('div');
+      cell.className = 'tile';
+      cell.dataset.index = i;
+      frag.append(cell);
+      cells.push(cell);
+    }
+    tiles.replaceChildren(frag);
+    queue = shuffle(cells.map((_, i) => i));
+    remaining = cells.length;
+  }
+
+  async function nextRound() {
+    stopReveal();
+    const token = ++loadToken;
+    round++;
+    if (round >= order.length) { show('end'); return; }
+
+    // The image stays behind an opaque layer until the tile grid is in place.
+    state = 'loading';
+    roundBroken = false;
+    $('round').textContent = t('round', { n: round + 1, total: order.length });
+    $('answer').classList.add('hidden');
+    $('loading').textContent = t('loading');
+    $('loading').classList.remove('hidden');
+    $('next').disabled = true;
+    $('next').textContent = t('keySpace') + ' · ' + t('uncover');
+    $('reveal').disabled = true;
+    tiles.replaceChildren();
+    cells = [];
+    remaining = 0;
+    updateProgress();
+    image.removeAttribute('src');
+
+    let loaded = false;
+    try {
+      const preload = new Image();
+      preload.src = order[round].src;
+      await preload.decode();
+      if (token !== loadToken) return;
+      if (!preload.naturalWidth || !preload.naturalHeight) throw new Error('empty image');
+      aspect = preload.naturalWidth / preload.naturalHeight;
+      image.src = preload.src;
+      loaded = true;
+    } catch {
+      if (token !== loadToken) return;
+    }
+
+    if (!loaded) {
+      $('loading').textContent = t('loadError');
+      $('next').textContent = t('keySpace') + ' · ' + t('nextImage');
+      $('next').disabled = false;
+      state = 'done';
+      roundBroken = true;
+      updateModerator();
+      return;
+    }
+
+    fit();
+    buildTiles();
+    updateProgress();
+    $('loading').classList.add('hidden');
+    $('next').disabled = false;
+    $('reveal').disabled = false;
+    state = 'game';
+    updateModerator();
+  }
+
+  function start() {
+    if (!items.length) return;
+    cols = clampInt($('cols').value, 1, 60, 10);
+    rows = clampInt($('rows').value, 1, 60, 10);
+    step = clampInt($('step').value, 1, cols * rows, 1);
+    // Shuffled: a random selection without repeats; otherwise the first N in list order.
+    const limit = clampInt($('limit').value, 1, items.length, items.length);
+    order = (cfg.shuffle === false ? [...items] : shuffle(items)).slice(0, limit);
+    round = -1;
+    show('game');
+    nextRound();
+  }
+
+  function advance() {
+    if (state === 'game') stepReveal();
+    else if (state === 'done') nextRound();
+  }
+
+  function goHome() {
+    ++loadToken;
+    stopReveal();
+    show('home');
+    $('notice').textContent = '';
+  }
+
+  // "Choose your own folder": titles come from file names; an optional titles.json
+  // in the folder ({ "file name.jpg": "Displayed title" }) overrides them.
+  async function loadFolder(fileList) {
+    const all = [...fileList];
+    const files = all.filter(f => IMAGE_EXT.test(f.name));
+    if (!files.length) {
+      $('notice').textContent = t('noticeFolderEmpty');
+      return;
+    }
+    let overrides = {};
+    const titlesFile = all.find(f => f.name.toLowerCase() === 'titles.json');
+    if (titlesFile) {
+      try { overrides = JSON.parse(await titlesFile.text()) || {}; } catch { overrides = {}; }
+    }
+    for (const it of items) if (it.src.startsWith('blob:')) URL.revokeObjectURL(it.src);
+    items = files
+      .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
+      .map(f => ({
+        title: overrides[f.name] || overrides[f.name.replace(/\.[^.]+$/, '')] || titleFromFileName(f.name),
+        src: URL.createObjectURL(f),
+      }));
+    updateCount();
+    $('notice').textContent = t('noticeFolderLoaded');
+  }
+
+  // --- Controls ---
+  lang = detectLanguage();
+  buildLanguageSelect();
+  $('cols').value = cfg.columns || 10;
+  $('rows').value = cfg.rows || 10;
+  $('step').value = cfg.tilesPerPress || 1;
+  updateCount();
+  applyLanguage();
+  if (!items.length) $('notice').textContent = t('noticeNoImages');
+
+  $('start').onclick = start;
+  $('again').onclick = start;
+  $('endHome').onclick = goHome;
+  $('homeButton').onclick = goHome;
+  $('next').onclick = advance;
+  $('reveal').onclick = revealAll;
+  $('fullscreenHome').onclick = toggleFullscreen;
+  $('fullscreenGame').onclick = toggleFullscreen;
+  $('moderatorHome').onclick = openModerator;
+  $('moderatorGame').onclick = openModerator;
+  $('folder').onclick = () => $('files').click();
+  $('files').onchange = e => { loadFolder(e.target.files); e.target.value = ''; };
+
+  tiles.addEventListener('click', e => {
+    if (state !== 'game') return;
+    const cell = e.target.closest('.tile');
+    if (!cell) return;
+    uncover(Number(cell.dataset.index));
+    updateProgress();
+    if (!remaining) finishRound();
+  });
+
+  // fromModerator: the event came from the host view window (it cannot toggle the quiz fullscreen).
+  function handleKey(e, fromModerator = false) {
+    if (e.ctrlKey || e.altKey || e.metaKey || isEditable(e.target)) return;
+    const key = e.key.toLowerCase();
+    const isAdvance = e.key === ' ' || e.key === 'Enter';   // includes the numpad Enter
+
+    if (isAdvance) {
+      // On the home and end screens keep the native behaviour (activating the focused button).
+      if (!inRound()) return;
+      e.preventDefault();
+      if (!e.repeat) advance();
+    } else if (e.repeat) {
+      return;
+    } else if (key === 'r') {
+      if (inRound()) { e.preventDefault(); revealAll(); }
+    } else if (key === 'f' && !fromModerator) {
+      e.preventDefault();
+      toggleFullscreen();
+    } else if (key === 'm' && !fromModerator) {
+      e.preventDefault();
+      openModerator();
+    }
+  }
+  document.addEventListener('keydown', e => handleKey(e));
+  window.addEventListener('pagehide', () => { if (modWin && !modWin.closed) modWin.close(); });
+
+  // Space activates a focused button on key release; block that during a round
+  // so that one key press never performs two actions.
+  document.addEventListener('keyup', e => {
+    if (e.key === ' ' && inRound() && !isEditable(e.target)) e.preventDefault();
+  });
+
+  new ResizeObserver(fit).observe($('stageWrap'));
+  document.addEventListener('fullscreenchange', fit);
+  $('start').focus();
+})();
+</script>
+</body>
+</html>
