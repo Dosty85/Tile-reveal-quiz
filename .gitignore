@@ -2,3 +2,5 @@ _private/
 .claude/
 .DS_Store
 Thumbs.db
+site/public/
+.wrangler/

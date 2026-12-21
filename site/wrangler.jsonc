@@ -1,0 +1,15 @@
+{
+  // Landing page and live demo of Tile Reveal Quiz at https://quiz.nck.cz (nck.cz account; the
+  // account_id is fixed so that a deploy can never end up elsewhere). Static files only, no worker code.
+  // public/ is generated from src/ and the quiz itself by deploy.ps1 - do not edit it.
+  "name": "tile-reveal-quiz",
+  "compatibility_date": "2026-11-01",
+  "account_id": "477f3fb229e5988855c2037a68a5db05",
+  "routes": [{ "pattern": "quiz.nck.cz", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./public",
+    "not_found_handling": "404-page"
+  }
+}
